@@ -279,8 +279,10 @@ function computeE1RM(weight, reps, rir, ex, profileWeightKg) {
   }
 
   let effW = w;
-  if (w === 0 || ex.type === "bodyweight_kb") {
+  if (ex.type === "bodyweight_kb") {
     effW = 0.65 * (Number(profileWeightKg) || 110) + (w > 0 ? w : 0);
+  } else if (w <= 0) {
+    return 0;
   }
 
   const denom = Math.max(0.15, 1.0278 - 0.0278 * Math.min(30, r + rr));
@@ -349,7 +351,22 @@ function evaluateMesocycleSignals(state) {
   return { triggered: signals.length > 0, signals, signature };
 }
 
+function commitElapsedRest(active) {
+  if (!active || !active.restTimer) return;
+  const rt = active.restTimer;
+  const started = rt.startedAt || (rt.endAt - (rt.totalSec || 0) * 1000);
+  const elapsed = Math.max(0, Math.round((Date.now() - started) / 1000));
+  active.totalRestSec = (active.totalRestSec || 0) + elapsed;
+  active.restTimer = null;
+}
+
 function finalizeWorkoutAndApplyMarkov(state, active, rpe, siPain, todayStr) {
+  commitElapsedRest(active);
+  const wasSiAlertActive = Boolean(state.clinical.siAlertActive);
+  const preWeights = {};
+  Object.keys(EXERCISES).forEach(id => {
+    preWeights[id] = state.prescriptions[id] ? state.prescriptions[id].weight : snapToEquipment(EXERCISES[id].equip, 20);
+  });
   const workout = WORKOUTS[active.workoutCode];
   const totalSec = Math.max(60, Math.round((Date.now() - active.startedAt) / 1000));
   const restSec = Math.min(Math.round(totalSec * 0.72), Math.round(active.totalRestSec || 0));
@@ -413,6 +430,7 @@ function finalizeWorkoutAndApplyMarkov(state, active, rpe, siPain, todayStr) {
       targetRir: ex.defaultRir,
       targetReps: ex.minReps
     };
+    const oldW = preWeights[exId];
     const prescribedRirForSession = getEffectiveTargetRir(ex, state);
     doneSets.forEach(s => {
       sumActualRir += Number(s.rir) || 0;
@@ -439,12 +457,15 @@ function finalizeWorkoutAndApplyMarkov(state, active, rpe, siPain, todayStr) {
 
     if (doneSets.length === 0) {
       status = "ABANDON";
-      if (!isDeload && presc.weight > 0) {
+      if (!isDeload && !(siPain >= 4 && ex.siSensitive) && presc.weight > 0) {
         let downW = snapToEquipment(ex.equip, presc.weight * 0.95, "nearest");
         if (downW >= presc.weight) downW = snapToEquipment(ex.equip, presc.weight, "down");
         nextWeight = downW;
-        pctChange = presc.weight > 0 ? Math.round(((nextWeight - presc.weight) / presc.weight) * 1000) / 10 : -5;
+        pctChange = oldW > 0 ? Math.round(((nextWeight - oldW) / oldW) * 1000) / 10 : -5;
         ruleReason = "Abandon : cran de sécurité inférieur";
+      } else if (siPain >= 4 && ex.siSensitive) {
+        pctChange = wasSiAlertActive ? 0 : -15;
+        ruleReason = wasSiAlertActive ? "Abandon + Coupe-circuit SI maintenu" : "Abandon + Coupe-circuit SI (-15%)";
       } else {
         ruleReason = "Abandon (aucun e1RM ajouté)";
       }
@@ -454,8 +475,10 @@ function finalizeWorkoutAndApplyMarkov(state, active, rpe, siPain, todayStr) {
         const val = computeE1RM(s.weight, s.reps, s.rir, ex, state.profile.weightKg);
         if (val > bestE1RM) { bestE1RM = val; topSet = s; }
       });
-      if (!state.e1rmHistory[exId]) state.e1rmHistory[exId] = [];
-      state.e1rmHistory[exId].push({ date: todayStr, value: bestE1RM });
+      if (!isDeload) {
+        if (!state.e1rmHistory[exId]) state.e1rmHistory[exId] = [];
+        state.e1rmHistory[exId].push({ date: todayStr, value: bestE1RM });
+      }
 
       const allHitMax = doneSets.every(s => Number(s.reps) >= ex.maxReps);
       const failedSet = doneSets.some(s => Number(s.reps) < ex.minReps && Number(s.rir) === 0);
@@ -473,8 +496,8 @@ function finalizeWorkoutAndApplyMarkov(state, active, rpe, siPain, todayStr) {
       } else if (siPain >= 4 && ex.siSensitive) {
         status = "SI -15%";
         nextWeight = presc.weight;
-        pctChange = -15;
-        ruleReason = "Coupe-circuit SI (-15% & -1 série)";
+        pctChange = wasSiAlertActive ? 0 : -15;
+        ruleReason = wasSiAlertActive ? "Coupe-circuit SI maintenu (-15% & -1 série)" : "Coupe-circuit SI (-15% & -1 série)";
       } else if (failedSet) {
         status = "Échec";
         if (ex.type === "isometric") {
@@ -606,7 +629,7 @@ function finalizeWorkoutAndApplyMarkov(state, active, rpe, siPain, todayStr) {
     }
 
     if (!transitionText) {
-      transitionText = `${loadLabel(presc.weight)} → ${loadLabel(nextWeight)}`;
+      transitionText = `${loadLabel(oldW)} → ${loadLabel(nextWeight)}`;
     }
 
     state.prescriptions[exId] = {
@@ -615,7 +638,7 @@ function finalizeWorkoutAndApplyMarkov(state, active, rpe, siPain, todayStr) {
       targetReps: nextTargetReps
     };
 
-    const deltaPct = (bestE1RM > 0 && prevLast > 0)
+    const deltaPct = (!isDeload && bestE1RM > 0 && prevLast > 0)
       ? Math.round(((bestE1RM - prevLast) / prevLast) * 1000) / 10
       : 0;
 
@@ -632,7 +655,7 @@ function finalizeWorkoutAndApplyMarkov(state, active, rpe, siPain, todayStr) {
     adjustments.push({
       exId,
       name: ex.shortName,
-      oldWeight: presc.weight,
+      oldWeight: oldW,
       newWeight: nextWeight,
       oldRir: presc.targetRir,
       newRir: nextRir,
