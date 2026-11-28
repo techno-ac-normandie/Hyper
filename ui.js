@@ -146,14 +146,15 @@ function saveAndRender(preserveScroll) {
 
 function startRestTimer(seconds, label) {
   if (!STATE.activeSession || !seconds || seconds <= 0) return;
+  commitElapsedRest(STATE.activeSession);
   Sound.ensure();
   STATE.activeSession.restTimer = {
+    startedAt: Date.now(),
     endAt: Date.now() + seconds * 1000,
     totalSec: seconds,
     label: label || "Repos",
     lastBeepSec: null
   };
-  STATE.activeSession.totalRestSec = (STATE.activeSession.totalRestSec || 0) + seconds;
   DB.scheduleSave(STATE);
   renderFloatingTimer();
 }
@@ -163,7 +164,7 @@ function adjustRestTimer(deltaSec) {
   const rt = STATE.activeSession.restTimer;
   const rem = Math.max(0, Math.ceil((rt.endAt - Date.now()) / 1000)) + deltaSec;
   if (rem <= 0) {
-    STATE.activeSession.restTimer = null;
+    commitElapsedRest(STATE.activeSession);
   } else {
     rt.endAt = Date.now() + rem * 1000;
     rt.lastBeepSec = null;
@@ -194,7 +195,7 @@ function startTicker() {
       }
       if (rem <= 0) {
         Sound.done();
-        STATE.activeSession.restTimer = null;
+        commitElapsedRest(STATE.activeSession);
         DB.scheduleSave(STATE);
         renderFloatingTimer();
       } else {
@@ -1428,7 +1429,7 @@ document.addEventListener("click", (e) => {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `hypertrophy_os_v0_5_1_backup_${todayStr}.json`;
+      a.download = `hypertrophy_os_v0_5_2_backup_${todayStr}.json`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -1473,7 +1474,7 @@ document.addEventListener("click", (e) => {
       VIEW = { name: "dashboard", param: null };
       DB.writeNow(STATE).then(() => {
         render();
-        showToast("Jeu de démonstration Semaine 2 (v0.5.1) restauré.");
+        showToast("Jeu de démonstration Semaine 2 (v0.5.2) restauré.");
       });
       break;
 
@@ -1662,7 +1663,7 @@ document.addEventListener("click", (e) => {
 
     case "timer-skip":
       if (STATE.activeSession) {
-        STATE.activeSession.restTimer = null;
+        commitElapsedRest(STATE.activeSession);
         DB.scheduleSave(STATE);
         renderFloatingTimer();
       }
@@ -1742,9 +1743,10 @@ document.addEventListener("change", (e) => {
       const raw = String(el.value || "").replace(",", ".").trim();
       const v = raw.toUpperCase() === "PDC" ? 0 : parseFloat(raw);
       if (!isNaN(v)) {
-        setObj[el.dataset.field] = el.dataset.field === "weight"
-          ? snapToEquipment(ex.equip, Math.max(0, v), "nearest")
-          : Math.max(0, Math.round(v));
+        const f = el.dataset.field;
+        if (f === "weight") setObj.weight = snapToEquipment(ex.equip, Math.max(0, v), "nearest");
+        else if (f === "rir") setObj.rir = Math.max(0, Math.min(5, Math.round(v)));
+        else setObj.reps = Math.max(0, Math.min(300, Math.round(v)));
       }
       saveAndRender(true);
     }
@@ -1755,9 +1757,10 @@ document.addEventListener("change", (e) => {
       const raw = String(el.value || "").replace(",", ".").trim();
       const v = raw.toUpperCase() === "PDC" ? 0 : parseFloat(raw);
       if (!isNaN(v)) {
-        st[el.dataset.field] = el.dataset.field === "weight"
-          ? snapToEquipment(ex.equip, Math.max(0, v), "nearest")
-          : Math.max(0, Math.round(v));
+        const f = el.dataset.field;
+        if (f === "weight") st.weight = snapToEquipment(ex.equip, Math.max(0, v), "nearest");
+        else if (f === "pain") st.pain = Math.max(0, Math.min(10, Math.round(v)));
+        else st.reps = Math.max(0, Math.min(100, Math.round(v)));
       }
       saveAndRender(true);
     }
