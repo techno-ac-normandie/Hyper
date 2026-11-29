@@ -1,102 +1,41 @@
 "use strict";
 
-// HYPERTROPHY.OS — Module 2/3 : Persistance IndexedDB, Audio, Calendrier & Moteur Markov
+// HYPERTROPHY.OS — Module 2/3 : Persistance localStorage, Audio, Calendrier & Moteur Markov
 
 /* ========================================================================
-   5. INDEXEDDB PERSISTENCE (100% IndexedDB, ZERO localStorage)
+   5. LOCALSTORAGE PERSISTENCE (Synchrone & Immédiat — Compatible iOS PWA)
    ======================================================================== */
-const DB = {
-  conn: null,
-  memoryFallback: null,
-  saveTimer: null,
+const LS_KEY = `${DB_NAME}_${ROOT_KEY}`;
 
-  open() {
-    return new Promise((resolve) => {
-      if (this.conn) return resolve(this.conn);
-      if (!("indexedDB" in window)) return resolve(null);
-      try {
-        const req = indexedDB.open(DB_NAME, DB_VERSION);
-        req.onupgradeneeded = (e) => {
-          const db = e.target.result;
-          if (!db.objectStoreNames.contains(STORE_NAME)) {
-            db.createObjectStore(STORE_NAME);
-          }
-        };
-        req.onsuccess = (e) => {
-          const db = e.target.result;
-          db.onclose = () => { this.conn = null; };
-          db.onversionchange = () => {
-            try { db.close(); } catch (_) {}
-            this.conn = null;
-          };
-          this.conn = db;
-          resolve(db);
-        };
-        req.onerror = () => resolve(null);
-      } catch (_) {
-        resolve(null);
-      }
-    });
-  },
+const DB = {
+  memoryFallback: null,
 
   async load() {
-    const db = await this.open();
-    if (!db) return this.memoryFallback;
-    return new Promise((resolve) => {
-      try {
-        const tx = db.transaction(STORE_NAME, "readonly");
-        const req = tx.objectStore(STORE_NAME).get(ROOT_KEY);
-        req.onsuccess = () => resolve(req.result || this.memoryFallback);
-        req.onerror = () => resolve(this.memoryFallback);
-      } catch (err) {
-        if (err && err.name === "InvalidStateError") {
-          this.conn = null;
-          this.open().then(reDb => {
-            if (!reDb) return resolve(this.memoryFallback);
-            try {
-              const tx2 = reDb.transaction(STORE_NAME, "readonly");
-              const r2 = tx2.objectStore(STORE_NAME).get(ROOT_KEY);
-              r2.onsuccess = () => resolve(r2.result || this.memoryFallback);
-              r2.onerror = () => resolve(this.memoryFallback);
-            } catch (_) { resolve(this.memoryFallback); }
-          });
-        } else {
-          resolve(this.memoryFallback);
-        }
+    try {
+      const raw = window.localStorage.getItem(LS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        this.memoryFallback = parsed;
+        return parsed;
       }
-    });
+    } catch (_) {}
+    return this.memoryFallback;
   },
 
   async writeNow(data) {
-    this.memoryFallback = JSON.parse(JSON.stringify(data));
-    const db = await this.open();
-    if (!db) return;
-    return new Promise((resolve) => {
-      const attempt = (targetDb, retry) => {
-        try {
-          const tx = targetDb.transaction(STORE_NAME, "readwrite");
-          tx.objectStore(STORE_NAME).put(this.memoryFallback, ROOT_KEY);
-          tx.oncomplete = () => resolve();
-          tx.onerror = () => resolve();
-        } catch (err) {
-          if (retry && err && err.name === "InvalidStateError") {
-            this.conn = null;
-            this.open().then(newDb => newDb ? attempt(newDb, false) : resolve());
-          } else {
-            resolve();
-          }
-        }
-      };
-      attempt(db, true);
-    });
+    const json = JSON.stringify(data);
+    this.memoryFallback = JSON.parse(json);
+    try {
+      window.localStorage.setItem(LS_KEY, json);
+    } catch (_) {}
   },
 
   scheduleSave(data) {
-    this.memoryFallback = JSON.parse(JSON.stringify(data));
-    clearTimeout(this.saveTimer);
-    this.saveTimer = setTimeout(() => {
-      this.writeNow(this.memoryFallback);
-    }, 180);
+    const json = JSON.stringify(data);
+    this.memoryFallback = JSON.parse(json);
+    try {
+      window.localStorage.setItem(LS_KEY, json);
+    } catch (_) {}
   }
 };
 
