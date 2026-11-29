@@ -785,6 +785,18 @@ button, input, select {
 .cal-bar.suboptimal { background: var(--orange); }
 .cal-bar.scheduled { background: var(--blue); }
 
+.cal-mcgill-dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 4px rgba(48, 209, 88, 0.7);
+  pointer-events: none;
+}
+
 /* Free launch 2x2 grid */
 .free-grid {
   display: grid;
