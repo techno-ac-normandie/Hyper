@@ -74,7 +74,8 @@ function renderE1RMChartSVG(points, unit) {
   if (!points || !points.length) {
     return `<div class="text-xs text-muted" style="padding:14px 0;text-align:center;">Pas encore d'historique e1RM.</div>`;
   }
-  const last = points[points.length - 1].value;
+  const n = points.length;
+  const last = points[n - 1].value;
   const proj1 = Math.round(last * 1.028 * 10) / 10;
   const proj2 = Math.round(proj1 * 1.025 * 10) / 10;
   const allVals = [...points.map(p => p.value), proj1, proj2];
@@ -82,31 +83,79 @@ function renderE1RMChartSVG(points, unit) {
   const maxV = Math.max(...allVals) * 1.05;
   const span = Math.max(1, maxV - minV);
 
-  const W = 340, H = 128, padL = 18, padR = 18, padT = 22, padB = 22;
-  const totalPts = points.length + 2;
-  const xAt = (i) => padL + (i / Math.max(1, totalPts - 1)) * (W - padL - padR);
+  const W = 340, H = 132, padL = 20, padR = 20, padT = 22, padB = 22;
+  const usableW = W - padL - padR;
+  const histEnd = n === 1 ? padL + usableW * 0.44 : padL + usableW * 0.78;
+  const xHist = (i) => n === 1 ? histEnd : padL + (i / (n - 1)) * (histEnd - padL);
+  const proj1X = n === 1 ? padL + usableW * 0.72 : padL + usableW * 0.89;
+  const proj2X = W - padR;
   const yAt = (v) => H - padB - ((v - minV) / span) * (H - padT - padB);
 
-  const histCoords = points.map((p, i) => ({ x: xAt(i), y: yAt(p.value), v: p.value, lbl: formatShortDate(p.date) }));
+  const histCoords = points.map((p, i) => ({
+    idx: i, x: xHist(i), y: yAt(p.value), v: p.value, lbl: formatShortDate(p.date)
+  }));
   const projCoords = [
-    histCoords[histCoords.length - 1],
-    { x: xAt(points.length), y: yAt(proj1), v: proj1, lbl: "N+1" },
-    { x: xAt(points.length + 1), y: yAt(proj2), v: proj2, lbl: "N+2" }
+    histCoords[n - 1],
+    { x: proj1X, y: yAt(proj1), v: proj1, lbl: "N+1" },
+    { x: proj2X, y: yAt(proj2), v: proj2, lbl: "N+2" }
   ];
 
+  // Sélection intelligente des valeurs affichées (évite les collisions sur long historique)
+  const valIndices = new Set();
+  let maxIdx = 0;
+  for (let i = 1; i < n; i++) {
+    if (points[i].value >= points[maxIdx].value) maxIdx = i;
+  }
+  if (n <= 6) {
+    for (let i = 0; i < n; i++) valIndices.add(i);
+  } else {
+    valIndices.add(n - 1);
+    if (Math.abs(histCoords[maxIdx].x - histCoords[n - 1].x) >= 28) valIndices.add(maxIdx);
+    const firstFarFromLast = Math.abs(histCoords[0].x - histCoords[n - 1].x) >= 28;
+    const firstFarFromMax = !valIndices.has(maxIdx) || Math.abs(histCoords[0].x - histCoords[maxIdx].x) >= 28;
+    if (firstFarFromLast && firstFarFromMax) valIndices.add(0);
+  }
+
+  // Décimation des dates sur l'axe X (max 4 jalons espacés >= 42px)
+  const dateIndices = new Set();
+  if (n <= 5) {
+    for (let i = 0; i < n; i++) dateIndices.add(i);
+  } else {
+    const candidates = [0, Math.round((n - 1) / 3), Math.round((2 * (n - 1)) / 3), n - 1];
+    dateIndices.add(n - 1);
+    let lastPlacedX = histCoords[n - 1].x;
+    for (let k = candidates.length - 2; k >= 0; k--) {
+      const idx = candidates[k];
+      if (idx === 0 || (lastPlacedX - histCoords[idx].x >= 44 && histCoords[idx].x - histCoords[0].x >= 44)) {
+        if (lastPlacedX - histCoords[idx].x >= 40) {
+          dateIndices.add(idx);
+          lastPlacedX = histCoords[idx].x;
+        }
+      }
+    }
+  }
+
+  const baseR = n <= 8 ? 3.5 : n <= 20 ? 2.4 : 1.7;
   const histLine = histCoords.map(c => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(" ");
   const projLine = projCoords.map(c => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(" ");
 
   return `
     <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;">
       <line x1="${padL}" y1="${H - padB}" x2="${W - padR}" y2="${H - padB}" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>
-      <polyline fill="none" stroke="#0A84FF" stroke-width="2.5" stroke-linejoin="round" points="${histLine}"/>
+      <line x1="${histEnd.toFixed(1)}" y1="${padT - 4}" x2="${histEnd.toFixed(1)}" y2="${H - padB}" stroke="rgba(255,255,255,0.12)" stroke-width="1" stroke-dasharray="2,3"/>
+      <polyline fill="none" stroke="#0A84FF" stroke-width="2.2" stroke-linejoin="round" points="${histLine}"/>
       <polyline fill="none" stroke="#FF9F0A" stroke-width="2" stroke-dasharray="5,4" points="${projLine}"/>
-      ${histCoords.map(c => `
-        <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="3.6" fill="#0A84FF"/>
-        <text x="${c.x.toFixed(1)}" y="${(c.y - 7).toFixed(1)}" fill="#FFFFFF" font-size="9" font-weight="700" text-anchor="middle">${c.v}</text>
-        <text x="${c.x.toFixed(1)}" y="${H - 6}" fill="#A1A1A6" font-size="8" text-anchor="middle">${c.lbl}</text>
-      `).join("")}
+      ${histCoords.map(c => {
+        const isKey = c.idx === n - 1 || c.idx === maxIdx;
+        const r = isKey ? Math.max(baseR, 3.2) : baseR;
+        const showVal = valIndices.has(c.idx);
+        const showDate = dateIndices.has(c.idx);
+        return `
+          <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="${r}" fill="#0A84FF"/>
+          ${showVal ? `<text x="${c.x.toFixed(1)}" y="${(c.y - 7).toFixed(1)}" fill="#FFFFFF" font-size="9" font-weight="700" text-anchor="middle">${c.v}</text>` : ""}
+          ${showDate ? `<text x="${c.x.toFixed(1)}" y="${H - 6}" fill="#A1A1A6" font-size="8" text-anchor="middle">${c.lbl}</text>` : ""}
+        `;
+      }).join("")}
       ${projCoords.slice(1).map(c => `
         <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="3.2" fill="#FF9F0A"/>
         <text x="${c.x.toFixed(1)}" y="${(c.y - 7).toFixed(1)}" fill="#FF9F0A" font-size="9" font-weight="700" text-anchor="middle">${c.v}</text>
@@ -114,7 +163,7 @@ function renderE1RMChartSVG(points, unit) {
       `).join("")}
     </svg>
     <div class="text-xs text-muted" style="display:flex;justify-content:space-between;margin-top:2px;">
-      <span><strong style="color:#0A84FF;">●</strong> Historique réel (${unit})</span>
+      <span><strong style="color:#0A84FF;">●</strong> Historique (${n} séance${n > 1 ? "s" : ""} · ${unit})</span>
       <span><strong style="color:#FF9F0A;">---</strong> Projection Markov</span>
     </div>
   `;
@@ -605,6 +654,8 @@ function renderCalendarView() {
     const log = loggedByDate[iso];
     const planned = !log ? schedMap[iso] : null;
     const isToday = iso === todayStr;
+    const mcgArr = STATE.mcgill && STATE.mcgill[iso];
+    const mcgDone = Array.isArray(mcgArr) && mcgArr.length >= MCGILL_ITEMS.length && mcgArr.every(Boolean);
 
     let attr = "";
     let codeTxt = "";
@@ -621,6 +672,7 @@ function renderCalendarView() {
 
     cellsHtml += `
       <div class="cal-cell ${isToday ? "today" : ""} ${(log || planned) ? "clickable" : ""}" ${attr}>
+        ${mcgDone ? `<span class="cal-mcgill-dot" title="McGill complet (5/5)"></span>` : ""}
         <span class="tabular">${d}</span>
         <span class="cal-code" style="color:${log ? "#FFFFFF" : planned ? "var(--blue)" : "transparent"};">${codeTxt || "."}</span>
         ${barCls ? `<div class="cal-bar ${barCls}"></div>` : `<div style="height:4px;"></div>`}
@@ -644,10 +696,11 @@ function renderCalendarView() {
         </div>
         <div class="cal-grid">${cellsHtml}</div>
         <div class="text-xs text-muted" style="display:flex;justify-content:space-between;margin-top:10px;flex-wrap:wrap;gap:6px;">
-          <span><strong style="color:var(--cyan);">●</strong> Pic de forme</span>
-          <span><strong style="color:var(--green);">●</strong> Optimal</span>
-          <span><strong style="color:var(--orange);">●</strong> Sous-opt./SI</span>
-          <span><strong style="color:var(--blue);">●</strong> Prévu</span>
+          <span><strong style="color:var(--cyan);">━</strong> Pic</span>
+          <span><strong style="color:var(--green);">━</strong> Optimal</span>
+          <span><strong style="color:var(--orange);">━</strong> Sous-opt.</span>
+          <span><strong style="color:var(--blue);">━</strong> Prévu</span>
+          <span><strong style="color:var(--green);">●</strong> McGill 5/5</span>
         </div>
       </div>
 
