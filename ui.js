@@ -268,7 +268,6 @@ function startRegularWorkout(workoutCode) {
       const ex = EXERCISES[exId];
       const nSets = getEffectiveTargetSets(ex, STATE);
       const presc = STATE.prescriptions[exId] || { weight: snapToEquipment(ex.equip, 20), targetRir: ex.defaultRir, targetReps: ex.minReps };
-      const targetRir = getEffectiveTargetRir(ex, STATE);
       const startReps = presc.targetReps || ex.minReps;
       for (let i = 0; i < nSets; i++) {
         setsFlat.push({
@@ -278,7 +277,7 @@ function startRegularWorkout(workoutCode) {
           setIndex: i,
           weight: snapToEquipment(ex.equip, presc.weight, "nearest"),
           reps: startReps,
-          rir: targetRir,
+          rir: getSetTargetRir(ex, STATE, i, nSets),
           done: false
         });
       }
@@ -617,7 +616,7 @@ function renderMuscleDetail(muscleKey) {
               <div><span class="text-muted">Dernier log :</span> <strong>${escapeHtml(lastLogText)}</strong></div>
               <div>
                 <span class="text-muted">Prochaine cible Markov :</span>
-                <strong style="color:var(--blue);">${getEffectiveTargetSets(ex, STATE)} × ${escapeHtml(targetRange)} @ ${escapeHtml(nextLoadStr)} (RIR ${getEffectiveTargetRir(ex, STATE)})</strong>
+                <strong style="color:var(--blue);">${getEffectiveTargetSets(ex, STATE)} × ${escapeHtml(targetRange)} @ ${escapeHtml(nextLoadStr)} (${formatRirTarget(ex, STATE)})</strong>
                 ${hwHint ? `<span class="badge badge-blue" style="margin-left:4px;">${escapeHtml(hwHint)}</span>` : ""}
               </div>
             </div>
@@ -809,7 +808,7 @@ function renderActiveWorkoutView() {
             <div class="set-top-line">
               <div class="set-ex-label">
                 <div>${escapeHtml(ex.shortName)}</div>
-                <div class="set-ex-sub">Cible : ${ex.minReps}-${ex.maxReps}${ex.unitLabel || ""} · RIR ${getEffectiveTargetRir(ex, STATE)}</div>
+                <div class="set-ex-sub">Cible : ${ex.minReps}-${ex.maxReps}${ex.unitLabel || ""} · RIR ${getSetTargetRir(ex, STATE, r, maxRounds)}</div>
               </div>
               <button type="button" class="check-btn ${s.done ? "checked" : ""}"
                 data-action="toggle-set"
@@ -1106,7 +1105,7 @@ function openPlannedPreviewSheet(code, dateStr) {
     const exRows = blk.exIds.map(exId => {
       const ex = EXERCISES[exId];
       const nSets = getEffectiveTargetSets(ex, STATE);
-      const rir = getEffectiveTargetRir(ex, STATE);
+      const rirLbl = formatRirTarget(ex, STATE);
       const presc = STATE.prescriptions[exId] || { weight: 0, targetReps: ex.minReps };
       const loadLabel = (ex.equip === "pdc_kb10" && presc.weight === 0) ? "PDC" : `${formatKgFR(presc.weight)} kg`;
       const hwHint = getHardwareHint(ex.equip, presc.weight);
@@ -1118,7 +1117,7 @@ function openPlannedPreviewSheet(code, dateStr) {
         <div style="padding:8px 0;border-top:1px solid rgba(255,255,255,0.06);">
           <div class="fw-700" style="font-size:13px;">${escapeHtml(ex.name)}</div>
           <div class="text-xs tabular" style="color:var(--blue);font-weight:700;margin-top:2px;">
-            ${nSets} × ${escapeHtml(rangeLabel)} @ ${escapeHtml(loadLabel)} • RIR ${rir} • Repos ${blk.restSec}s
+            ${nSets} × ${escapeHtml(rangeLabel)} @ ${escapeHtml(loadLabel)} • ${rirLbl} • Repos ${blk.restSec}s
           </div>
           <div class="text-xs text-muted" style="margin-top:2px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
             <span>${escapeHtml(ex.equipment)}</span>
