@@ -767,8 +767,15 @@ function applyCalibrationToProgram(state) {
     ub_curl:        deriveLoad("ub_curl",        lat1RM * 0.16, 0.68, pLat),
     lb_rdl:         deriveLoad("lb_rdl",         rdl1RM,        0.70, pRdl),
     lb_pullthrough: deriveLoad("lb_pullthrough", rdl1RM * 0.30, 0.68, pRdl),
-    lb_carry:       10
+    lb_carry:       deriveLoad("lb_carry",       rdl1RM * 0.32, 0.70, pRdl)
   };
+
+  // Purge des données de démonstration si aucune vraie séance n'a encore été enregistrée
+  const onlyDemoHistory = Array.isArray(state.history) && state.history.length > 0 && state.history.every(h => String(h.id || "").startsWith("demo_"));
+  if (onlyDemoHistory) {
+    state.history = [];
+    state.e1rmHistory = {};
+  }
 
   const today = getEffectiveToday(state);
   Object.keys(EXERCISES).forEach(id => {
@@ -816,7 +823,7 @@ function migrateStateIfNeeded(st) {
     ua_chest: 60.5, ua_lat_tri: 60, ua_lm_press: 25, ua_lat_wide: 50, ua_tri: 12.48,
     la_goblet: 35, la_split: 0, la_pallof: 5.67,
     ub_sh_press: 42.8, ub_lm_row: 30, ub_fly: 10.21, ub_facepull: 10.21, ub_lat_raise: 5.67, ub_curl: 10.21,
-    lb_rdl: 45, lb_pullthrough: 14.75, lb_carry: 10
+    lb_rdl: 45, lb_pullthrough: 14.75, lb_carry: 12.48
   };
 
   Object.keys(EXERCISES).forEach(id => {
@@ -916,7 +923,7 @@ function createDemoWeek2State() {
     makeDemoSession("demo_w1_lb", dW1LB, "LB", 1, 8, 2, 11, "optimal", [
       { exId: "lb_rdl",         status: "OK", sets: mkSets(4, 45, 9, 2),     bestE1RM: 62.3, prevE1RM: 60.0, deltaPct: 3.8, unit: "kg" },
       { exId: "lb_pullthrough", status: "OK", sets: mkSets(4, 14.75, 13, 2), bestE1RM: 24.1, prevE1RM: 22.8, deltaPct: 5.7, unit: "kg" },
-      { exId: "lb_carry",       status: "OK", sets: mkSets(3, 10, 30, 2),    bestE1RM: 20.0, prevE1RM: 19.0, deltaPct: 5.3, unit: "idx" }
+      { exId: "lb_carry",       status: "OK", sets: mkSets(3, 12.48, 30, 2), bestE1RM: 25.0, prevE1RM: 23.5, deltaPct: 6.4, unit: "idx" }
     ])
   ];
 
@@ -955,7 +962,7 @@ function createDemoWeek2State() {
     ub_curl:        [{ date: d0, value: 14.5 }, { date: dW1UB, value: 15.3 }],
     lb_rdl:         [{ date: d0, value: 60.0 }, { date: dW1LB, value: 62.3 }],
     lb_pullthrough: [{ date: d0, value: 22.8 }, { date: dW1LB, value: 24.1 }],
-    lb_carry:       [{ date: d0, value: 19.0 }, { date: dW1LB, value: 20.0 }]
+    lb_carry:       [{ date: d0, value: 23.5 }, { date: dW1LB, value: 25.0 }]
   };
 
   const prescriptions = {
@@ -975,7 +982,7 @@ function createDemoWeek2State() {
     ub_curl:        { weight: 12.48, targetRir: 1, targetReps: 10 },
     lb_rdl:         { weight: 45,    targetRir: 1, targetReps: 10 },
     lb_pullthrough: { weight: 17.02, targetRir: 1, targetReps: 12 },
-    lb_carry:       { weight: 10,    targetRir: 1, targetReps: 35 }
+    lb_carry:       { weight: 12.48, targetRir: 1, targetReps: 35 }
   };
 
   return {
