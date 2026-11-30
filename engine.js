@@ -148,10 +148,36 @@ function getEffectiveTargetSets(ex, state) {
   return n;
 }
 
+function getMinRir(ex) {
+  return ex && ex.main ? 1 : 0;
+}
+
 function getEffectiveTargetRir(ex, state) {
   if (state.cycle.phase === "deload") return 3;
   const p = state.prescriptions[ex.id];
-  return p && typeof p.targetRir === "number" ? p.targetRir : ex.defaultRir;
+  const raw = p && typeof p.targetRir === "number" ? p.targetRir : ex.defaultRir;
+  return Math.max(getMinRir(ex), raw);
+}
+
+function getSetTargetRir(ex, state, setIndex, totalSets) {
+  if (state.cycle.phase === "deload") return 3;
+  const endRir = getEffectiveTargetRir(ex, state);
+  const n = Math.max(1, Number(totalSets) || ex.sets || 1);
+  if (n <= 1 || endRir >= 2) return endRir;
+  if (endRir === 1) {
+    return setIndex < Math.floor(n / 2) ? 2 : 1;
+  }
+  // endRir === 0 (isolations uniquement)
+  if (setIndex >= n - 1) return 0;
+  if (setIndex === 0 && n >= 3) return 2;
+  return 1;
+}
+
+function formatRirTarget(ex, state) {
+  const n = getEffectiveTargetSets(ex, state);
+  const first = getSetTargetRir(ex, state, 0, n);
+  const last = getSetTargetRir(ex, state, n - 1, n);
+  return first === last ? `RIR ${last}` : `RIR ${first}→${last}`;
 }
 
 function computeWeekSchedule(weekMonday, state, todayStr) {
@@ -370,10 +396,11 @@ function finalizeWorkoutAndApplyMarkov(state, active, rpe, siPain, todayStr) {
       targetReps: ex.minReps
     };
     const oldW = preWeights[exId];
-    const prescribedRirForSession = getEffectiveTargetRir(ex, state);
-    doneSets.forEach(s => {
+    const minRir = getMinRir(ex);
+    sets.forEach((s, sIdx) => {
+      if (!s.done) return;
       sumActualRir += Number(s.rir) || 0;
-      sumPrescribedRir += prescribedRirForSession;
+      sumPrescribedRir += getSetTargetRir(ex, state, sIdx, sets.length);
       countDoneSetsAll += 1;
     });
 
@@ -419,7 +446,10 @@ function finalizeWorkoutAndApplyMarkov(state, active, rpe, siPain, todayStr) {
         state.e1rmHistory[exId].push({ date: todayStr, value: bestE1RM });
       }
 
-      const allHitMax = doneSets.every(s => Number(s.reps) >= ex.maxReps);
+      const topReps = Number(doneSets[0].reps) || 0;
+      const noSetBelowMin = doneSets.every(s => Number(s.reps) >= ex.minReps);
+      const avgReps = doneSets.reduce((acc, s) => acc + (Number(s.reps) || 0), 0) / doneSets.length;
+      const canProgressLoad = noSetBelowMin && (topReps >= ex.maxReps || avgReps >= ex.maxReps - 0.5);
       const failedSet = doneSets.some(s => Number(s.reps) < ex.minReps && Number(s.rir) === 0);
       const baseW = topSet ? Number(topSet.weight) : presc.weight;
 
@@ -459,7 +489,7 @@ function finalizeWorkoutAndApplyMarkov(state, active, rpe, siPain, todayStr) {
       } else if (ex.type === "isometric") {
         const step = ex.stepDur || 5;
         const curDur = topSet ? Number(topSet.reps) : oldTargetReps;
-        if (allHitMax) {
+        if (canProgressLoad) {
           const upW = snapToEquipment(ex.equip, baseW, "up");
           if (upW > baseW) {
             nextWeight = upW;
@@ -470,12 +500,12 @@ function finalizeWorkoutAndApplyMarkov(state, active, rpe, siPain, todayStr) {
             strengths.push(`${ex.shortName} : plafond ${ex.maxReps}s franchi → ${formatKgFR(upW)} kg.`);
           } else {
             nextTargetReps = ex.maxReps;
-            nextRir = Math.max(0, presc.targetRir - 1);
+            nextRir = Math.max(minRir, presc.targetRir - 1);
             ruleReason = `Plafond ${ex.maxReps}s maintenu (charge fixe KB)`;
           }
         } else {
           nextTargetReps = Math.min(ex.maxReps, curDur + step);
-          nextRir = Math.max(0, presc.targetRir - 1);
+          nextRir = Math.max(minRir, presc.targetRir - 1);
           pctChange = Math.round(((nextTargetReps - curDur) / Math.max(1, curDur)) * 1000) / 10;
           ruleReason = `Progression durée : +${step}s (${curDur}s → ${nextTargetReps}s)`;
           strengths.push(`${ex.shortName} : +${step}s validé pour la séance suivante.`);
@@ -485,23 +515,23 @@ function finalizeWorkoutAndApplyMarkov(state, active, rpe, siPain, todayStr) {
           : `${curDur}s → ${nextTargetReps}s @ ${formatKgFR(nextWeight)} kg`;
       } else if (ex.equip === "pdc_kb10") {
         const minDone = Math.min(...doneSets.map(s => Number(s.reps) || 0));
-        if (allHitMax) {
+        if (canProgressLoad) {
           const upW = snapToEquipment(ex.equip, baseW, "up");
           if (upW > baseW) {
             nextWeight = upW;
             nextTargetReps = ex.minReps;
             nextRir = 2;
             pctChange = 10;
-            ruleReason = `15 reps validées → ${loadLabel(upW)} & retour ${ex.minReps} reps`;
-            strengths.push(`${ex.shortName} : plafond 15 reps validé → ${loadLabel(upW)}.`);
+            ruleReason = `Plafond ${ex.maxReps}r validé → ${loadLabel(upW)} & retour ${ex.minReps} reps`;
+            strengths.push(`${ex.shortName} : plafond ${ex.maxReps} reps validé → ${loadLabel(upW)}.`);
           } else {
             nextTargetReps = ex.maxReps;
-            nextRir = Math.max(0, presc.targetRir - 1);
+            nextRir = Math.max(minRir, presc.targetRir - 1);
             ruleReason = "Plafond 20 kg × 15 reps atteint";
           }
         } else {
           nextTargetReps = Math.min(ex.maxReps, minDone + 1);
-          nextRir = Math.max(0, presc.targetRir - 1);
+          nextRir = Math.max(minRir, presc.targetRir - 1);
           pctChange = Math.round(((nextTargetReps - Math.max(1, minDone)) / Math.max(1, minDone)) * 1000) / 10;
           ruleReason = `Double Prog. : +1 rep cible (${minDone} → ${nextTargetReps})`;
           strengths.push(`${ex.shortName} : +1 rep cible (${nextTargetReps}r @ ${loadLabel(nextWeight)}).`);
@@ -511,18 +541,18 @@ function finalizeWorkoutAndApplyMarkov(state, active, rpe, siPain, todayStr) {
           : `${minDone}r → ${nextTargetReps}r @ ${loadLabel(nextWeight)}`;
       } else if (ex.equip === "landmine_5" || ex.equip === "technogym_5") {
         const minDone = Math.min(...doneSets.map(s => Number(s.reps) || 0));
-        if (allHitMax) {
+        if (canProgressLoad) {
           const upW = snapToEquipment(ex.equip, baseW, "up");
           nextWeight = upW;
           nextTargetReps = ex.minReps;
           nextRir = 2;
           pctChange = baseW > 0 ? Math.round(((upW - baseW) / baseW) * 1000) / 10 : 0;
-          ruleReason = `Plafond ${ex.maxReps} reps validé → ${formatKgFR(upW)} kg & retour ${ex.minReps}r`;
-          strengths.push(`${ex.shortName} : ${ex.maxReps} reps validées → passage à ${formatKgFR(upW)} kg.`);
+          ruleReason = `Top Set ${ex.maxReps}r validé → ${formatKgFR(upW)} kg & retour ${ex.minReps}r`;
+          strengths.push(`${ex.shortName} : plafond ${ex.maxReps} reps validé → passage à ${formatKgFR(upW)} kg.`);
         } else {
           nextWeight = snapToEquipment(ex.equip, baseW, "nearest");
           nextTargetReps = Math.min(ex.maxReps, minDone + 1);
-          nextRir = Math.max(0, presc.targetRir - 1);
+          nextRir = Math.max(minRir, presc.targetRir - 1);
           pctChange = 0;
           ruleReason = `Double Prog. : maintien ${formatKgFR(nextWeight)} kg, viser ${nextTargetReps} reps`;
         }
@@ -532,36 +562,40 @@ function finalizeWorkoutAndApplyMarkov(state, active, rpe, siPain, todayStr) {
       } else {
         // Fine Matrix grids (matrix_chest, matrix_shoulder, matrix_cable_1)
         const hitRecord = bestE1RM >= prevRecord || prevRecord === 0;
-        if (presc.targetRir >= 2) {
+        const curRir = Math.max(minRir, presc.targetRir);
+        if (curRir >= 2) {
           if (hitRecord) {
             nextWeight = snapToEquipment(ex.equip, baseW, "up");
             nextRir = 1;
             pctChange = baseW > 0 ? Math.round(((nextWeight - baseW) / baseW) * 1000) / 10 : 0;
-            ruleReason = `Double Prog. S1 → cran supérieur (${formatKgFR(nextWeight)} kg) & RIR 1`;
+            ruleReason = `Double Prog. S1 → cran supérieur (${formatKgFR(nextWeight)} kg) & RIR 2→1`;
             strengths.push(`${ex.shortName} : record e1RM (${bestE1RM}), passage à ${formatKgFR(nextWeight)} kg.`);
           } else {
             ruleReason = "Consolidation au cran actuel (RIR 2)";
           }
-        } else if (presc.targetRir === 1) {
+        } else if (curRir === 1 && minRir === 0) {
+          // Isolations : autorisées à descendre au pic RIR 2→0
           if (hitRecord) {
             nextWeight = snapToEquipment(ex.equip, baseW, "up");
             nextRir = 0;
             pctChange = baseW > 0 ? Math.round(((nextWeight - baseW) / baseW) * 1000) / 10 : 0;
-            ruleReason = `Double Prog. S2 → cran supérieur (${formatKgFR(nextWeight)} kg) & RIR 0`;
-            strengths.push(`${ex.shortName} : surcharge validée (${formatKgFR(nextWeight)} kg), pic RIR 0.`);
+            ruleReason = `Double Prog. S2 → cran supérieur (${formatKgFR(nextWeight)} kg) & RIR 2→0`;
+            strengths.push(`${ex.shortName} : surcharge validée (${formatKgFR(nextWeight)} kg), pic RIR 0 (dernière série).`);
           } else {
-            ruleReason = "Consolidation au cran actuel (RIR 1)";
+            ruleReason = "Consolidation au cran actuel (RIR 2→1)";
           }
         } else {
-          if (allHitMax) {
+          // Plancher atteint (RIR 1 sur polyarticulaires, RIR 0 sur isolations)
+          if (canProgressLoad) {
             nextWeight = snapToEquipment(ex.equip, baseW, "up");
             nextRir = 2;
             nextTargetReps = ex.minReps;
             pctChange = baseW > 0 ? Math.round(((nextWeight - baseW) / baseW) * 1000) / 10 : 0;
-            ruleReason = `Haut de fourchette (${ex.maxReps}r) validé → ${formatKgFR(nextWeight)} kg & RIR 2`;
+            ruleReason = `Top Set ${ex.maxReps}r validé → ${formatKgFR(nextWeight)} kg & retour RIR 2`;
             strengths.push(`${ex.shortName} : plafond ${ex.maxReps} reps franchi (${formatKgFR(nextWeight)} kg).`);
           } else {
-            ruleReason = `Maintien RIR 0 (viser ${ex.maxReps} reps sur toutes séries)`;
+            nextRir = curRir;
+            ruleReason = `Maintien RIR ${curRir} (viser Top Set ${ex.maxReps}r sans descendre sous ${ex.minReps}r)`;
           }
         }
       }
@@ -571,6 +605,7 @@ function finalizeWorkoutAndApplyMarkov(state, active, rpe, siPain, todayStr) {
       transitionText = `${loadLabel(oldW)} → ${loadLabel(nextWeight)}`;
     }
 
+    nextRir = Math.max(minRir, nextRir);
     state.prescriptions[exId] = {
       weight: nextWeight,
       targetRir: nextRir,
@@ -791,6 +826,7 @@ function migrateStateIfNeeded(st) {
     } else {
       st.prescriptions[id].weight = snapToEquipment(ex.equip, st.prescriptions[id].weight, "nearest");
       if (typeof st.prescriptions[id].targetRir !== "number") st.prescriptions[id].targetRir = 2;
+      else st.prescriptions[id].targetRir = Math.max(getMinRir(ex), st.prescriptions[id].targetRir);
       if (!st.prescriptions[id].targetReps) st.prescriptions[id].targetReps = ex.minReps;
     }
   });
