@@ -57,6 +57,10 @@ function renderBiomechSVG(type) {
       fA = `<circle cx="12" cy="56" r="3" fill="#FF9F0A"/><line x1="12" y1="56" x2="38" y2="44" stroke="#FF9F0A" stroke-width="1.8"/><circle cx="52" cy="28" r="4" fill="#E5E5EA"/><path d="M48 31 L34 39 L38 58 M34 39 L44 58" ${b}/><line x1="45" y1="34" x2="38" y2="44" ${a}/>`;
       fB = `<circle cx="12" cy="56" r="3" fill="#FF9F0A"/><line x1="12" y1="56" x2="44" y2="40" stroke="#30D158" stroke-width="1.8"/><circle cx="42" cy="17" r="4" fill="#E5E5EA"/><path d="M42 21 L42 41 L39 58 M42 41 L46 58" ${b}/><line x1="42" y1="27" x2="44" y2="40" ${g}/>`;
       break;
+    case "carry":
+      fA = `<circle cx="20" cy="58" r="3" fill="#FF9F0A"/><line x1="20" y1="58" x2="23" y2="41" stroke="#FF9F0A" stroke-width="1.8"/><circle cx="35" cy="15" r="4" fill="#E5E5EA"/><line x1="35" y1="19" x2="35" y2="39" ${b}/><line x1="26" y1="24" x2="44" y2="24" ${b}/><line x1="26" y1="24" x2="23" y2="41" ${a}/><line x1="44" y1="24" x2="46" y2="40" ${b}/><path d="M35 39 L31 57 M35 39 L39 57" ${b}/>`;
+      fB = `<circle cx="20" cy="58" r="3" fill="#FF9F0A"/><line x1="20" y1="58" x2="23" y2="41" stroke="#30D158" stroke-width="1.8"/><circle cx="35" cy="15" r="4" fill="#E5E5EA"/><line x1="35" y1="19" x2="35" y2="39" ${b}/><line x1="26" y1="24" x2="44" y2="24" ${b}/><line x1="26" y1="24" x2="23" y2="41" ${g}/><line x1="44" y1="24" x2="46" y2="40" ${b}/><path d="M35 39 L31 57" ${b}/><path d="M35 39 L46 38 L46 50" ${g}/>`;
+      break;
     default:
       fA = `<circle cx="34" cy="18" r="4" fill="#E5E5EA"/><line x1="34" y1="22" x2="34" y2="44" ${b}/><path d="M34 44 L28 58 M34 44 L40 58" ${b}/><path d="M34 28 L26 38 M34 28 L42 38" ${a}/>`;
       fB = `<circle cx="34" cy="18" r="4" fill="#E5E5EA"/><line x1="34" y1="22" x2="34" y2="44" ${b}/><path d="M34 44 L28 58 M34 44 L40 58" ${b}/><path d="M34 28 L18 28 M34 28 L50 28" ${g}/>`;
