@@ -315,7 +315,7 @@ function startCalibrationSession(calCode) {
       weight: snapToEquipment(ex.equip, baseW * 0.75), reps: 6, pain: 0, done: false
     });
     steps.push({
-      uid: `${exId}_top`, exId, kind: "topset", label: "TOP SET (6–10 reps, RIR 0 tech)",
+      uid: `${exId}_top`, exId, kind: "topset", label: "TOP SET (6–10 reps, RIR 1 tech)",
       weight: snapToEquipment(ex.equip, baseW), reps: 8, pain: 0, done: false
     });
   });
@@ -1644,7 +1644,10 @@ document.addEventListener("click", (e) => {
       const st = active.steps.find(x => x.uid === target.dataset.uid);
       if (!st) return;
       st.done = !st.done;
-      if (st.done && st.kind !== "topset") startRestTimer(60, "Échauffement / Top Set");
+      if (st.done) {
+        if (st.kind === "topset") startRestTimer(120, "Exercice suivant");
+        else startRestTimer(60, "Échauffement / Top Set");
+      }
       saveAndRender(true);
       break;
     }
@@ -1668,13 +1671,18 @@ document.addEventListener("click", (e) => {
       const active = STATE.activeSession;
       if (!active || active.mode !== "calibration") return;
       const tops = active.steps.filter(s => s.kind === "topset");
+      const incomplete = tops.filter(t => !t.done || Number(t.reps) <= 0 || Number(t.weight) <= 0);
+      if (incomplete.length > 0) {
+        showToast("Validez tous les TOP SET (✓) avec charge et reps > 0.");
+        return;
+      }
       tops.forEach(t => {
         const ex = EXERCISES[t.exId];
         STATE.calibration.results[t.exId] = {
           weight: t.weight,
           reps: t.reps,
           pain: t.pain,
-          e1rm: computeE1RM(t.weight, t.reps, 0, ex, STATE.profile.weightKg)
+          e1rm: computeE1RM(t.weight, t.reps, 1, ex, STATE.profile.weightKg)
         };
       });
       if (active.workoutCode === "CAL_U") STATE.calibration.doneUpper = true;
