@@ -342,10 +342,10 @@ const EXERCISES = {
     svgType: "pullthrough"
   },
   lb_carry: {
-    id: "lb_carry", name: "Suitcase Carry 1 KB 10 kg", shortName: "Suitcase Carry",
-    muscle: "Tronc", equipment: "Kettlebell 10 kg", equip: "iso_kb10",
+    id: "lb_carry", name: "Suitcase March poulie basse", shortName: "Suitcase March",
+    muscle: "Tronc", equipment: "Matrix Aura G3-MSFT400", equip: "matrix_cable_1",
     sets: 3, minReps: 30, maxReps: 45, stepDur: 5, unitLabel: "s/côté", defaultRir: 2, type: "isometric", siSensitive: true, main: false,
-    cue: "Épaules strictement de niveau, anti-flexion latérale. Progression en durée (30s→45s).",
+    cue: "Marche sur place genoux hauts, tension verticale latérale. Épaules de niveau, zéro inclinaison. Progresser 30s→45s puis +1 plaque.",
     svgType: "carry"
   }
 };
@@ -380,18 +380,18 @@ const WORKOUTS = {
     blocks: [
       { id: "LB_A", type: "single", label: "Bloc A — Charnière Unilatérale", exIds: ["lb_rdl"], restSec: 120, transitionSec: 120 },
       { id: "LB_B", type: "single", label: "Bloc B — Extension Hanches",     exIds: ["lb_pullthrough"], restSec: 90, transitionSec: 90 },
-      { id: "LB_C", type: "single", label: "Bloc C — Portage Unilatéral",    exIds: ["lb_carry"], restSec: 60, transitionSec: 0 }
+      { id: "LB_C", type: "single", label: "Bloc C — Gainage Latéral Unilatéral", exIds: ["lb_carry"], restSec: 60, transitionSec: 0 }
     ]
   }
 };
 
 const CALIBRATION_SESSIONS = {
   CAL_U: {
-    code: "CAL_U", title: "Calibration 1/2 — Upper", subtitle: "Test sub-maximal (~20 min, RIR 0 technique)",
+    code: "CAL_U", title: "Calibration 1/2 — Upper", subtitle: "Test sub-maximal (~20 min, RIR 1 technique)",
     exIds: ["ua_chest", "ua_lat_tri", "ub_sh_press", "ub_lm_row"]
   },
   CAL_L: {
-    code: "CAL_L", title: "Calibration 2/2 — Lower", subtitle: "Test sub-maximal SI-Safe (~15 min)",
+    code: "CAL_L", title: "Calibration 2/2 — Lower", subtitle: "Test sub-maximal SI-Safe (~15 min, RIR 1)",
     exIds: ["la_goblet", "lb_rdl"]
   }
 };
