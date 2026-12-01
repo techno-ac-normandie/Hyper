@@ -569,11 +569,12 @@ function renderDashboard() {
           </div>
         </div>
       </div>
+
+      ${renderCalendarCards(todayStr)}
     </main>
 
     <div class="sticky-bottom">
       ${stickyBtn}
-      <button class="link-btn" data-action="go-calendar">📅 Calendrier &amp; Historique (Lancement libre)</button>
     </div>
   `;
 }
@@ -635,8 +636,7 @@ function renderMuscleDetail(muscleKey) {
   `;
 }
 
-function renderCalendarView() {
-  const todayStr = getEffectiveToday(STATE);
+function renderCalendarCards(todayStr) {
   const year = CAL_MONTH.getFullYear();
   const month = CAL_MONTH.getMonth();
   const monthLabel = CAL_MONTH.toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
@@ -686,8 +686,7 @@ function renderCalendarView() {
   const recentLogs = [...(STATE.history || [])].reverse().slice(0, 6);
 
   return `
-    <main class="content">
-      <div class="card">
+      <div id="dashboard-calendar" class="card">
         <div class="cal-header">
           <button class="pill-btn" data-action="cal-prev">❮</button>
           <strong style="text-transform:capitalize;font-size:15px;">${escapeHtml(monthLabel)}</strong>
@@ -726,20 +725,6 @@ function renderCalendarView() {
       </div>
 
       <div class="card">
-        <div class="section-title">
-          <span>Simulateur Calendrier Glissant</span>
-          <span class="badge badge-gray tabular">Date sim. : ${formatShortDate(todayStr)}</span>
-        </div>
-        <div class="text-xs text-muted" style="margin-bottom:8px;">
-          Simulez des jours manqués pour vérifier le report automatique sur Samedi et Dimanche.
-        </div>
-        <div class="btn-row">
-          <button class="btn btn-secondary btn-sm btn-flex" data-action="sim-day" data-delta="1">+1 jour manqué</button>
-          <button class="btn btn-secondary btn-sm btn-flex" data-action="sim-reset">Réinitialiser</button>
-        </div>
-      </div>
-
-      <div class="card">
         <div class="section-title"><span>Dernières séances archivées</span></div>
         ${recentLogs.length ? recentLogs.map(h => {
           const sm = getStatusMeta(h.quality);
@@ -754,7 +739,6 @@ function renderCalendarView() {
           `;
         }).join("") : `<div class="text-xs text-muted">Aucune séance enregistrée.</div>`}
       </div>
-    </main>
   `;
 }
 
@@ -992,8 +976,8 @@ function render() {
   let body = "";
   if (VIEW.name === "dashboard") body = renderDashboard();
   else if (VIEW.name === "muscle") body = renderMuscleDetail(VIEW.param);
-  else if (VIEW.name === "calendar") body = renderCalendarView();
   else if (VIEW.name === "workout") body = renderActiveWorkoutView();
+  else body = renderDashboard();
 
   root.innerHTML = renderHeader() + body;
   renderFloatingTimer();
@@ -1424,11 +1408,15 @@ document.addEventListener("click", (e) => {
       window.scrollTo(0, 0);
       break;
 
-    case "go-calendar":
-      VIEW = { name: "calendar", param: null };
-      render();
-      window.scrollTo(0, 0);
+    case "go-calendar": {
+      if (VIEW.name !== "dashboard") {
+        VIEW = { name: "dashboard", param: null };
+        render();
+      }
+      const calEl = document.getElementById("dashboard-calendar");
+      if (calEl) calEl.scrollIntoView({ behavior: "smooth", block: "start" });
       break;
+    }
 
     case "open-muscle":
       VIEW = { name: "muscle", param: target.dataset.muscle };
@@ -1485,7 +1473,7 @@ document.addEventListener("click", (e) => {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `hypertrophy_os_v0_5_2_backup_${todayStr}.json`;
+      a.download = `hypertrophy_os_v0_6_0_backup_${todayStr}.json`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -1530,7 +1518,7 @@ document.addEventListener("click", (e) => {
       VIEW = { name: "dashboard", param: null };
       DB.writeNow(STATE).then(() => {
         render();
-        showToast("Jeu de démonstration Semaine 2 (v0.5.2) restauré.");
+        showToast("Jeu de démonstration Semaine 2 (v0.6.0) restauré.");
       });
       break;
 
@@ -1733,15 +1721,21 @@ document.addEventListener("click", (e) => {
       }
       break;
 
-    case "cal-prev":
+    case "cal-prev": {
+      const y = window.scrollY;
       CAL_MONTH = new Date(CAL_MONTH.getFullYear(), CAL_MONTH.getMonth() - 1, 1);
       render();
+      window.scrollTo(0, y);
       break;
+    }
 
-    case "cal-next":
+    case "cal-next": {
+      const y = window.scrollY;
       CAL_MONTH = new Date(CAL_MONTH.getFullYear(), CAL_MONTH.getMonth() + 1, 1);
       render();
+      window.scrollTo(0, y);
       break;
+    }
 
     case "sim-day":
       STATE.simDayOffset = (STATE.simDayOffset || 0) + parseInt(target.dataset.delta, 10);
