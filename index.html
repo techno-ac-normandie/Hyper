@@ -15,25 +15,53 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&display=swap" />
   <!-- Inline SVG Apple Touch Icon -->
   <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%23000000'/%3E%3Crect x='14' y='14' width='152' height='152' rx='30' fill='%23121212' stroke='%230A84FF' stroke-width='4'/%3E%3Ctext x='90' y='108' font-family='-apple-system,sans-serif' font-size='64' font-weight='800' fill='%23FFFFFF' text-anchor='middle'%3EH%3C/text%3E%3Ccircle cx='138' cy='44' r='10' fill='%2332D7EE'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./styles.css?v=0.6.1" />
 </head>
 <body class="splash-active">
   <div id="app-splash" aria-hidden="true">
     <div class="splash-title">HYPERTROPHY.OS</div>
   </div>
   <script>
-    // Bypass immédiat avant le premier rendu si une séance est en cours
-    try {
-      var raw = window.localStorage.getItem("HypertrophyDB_main_state");
-      if (raw) {
-        var st = JSON.parse(raw);
-        if (st && st.activeSession) {
-          document.body.classList.remove("splash-active");
-          var sp = document.getElementById("app-splash");
-          if (sp) sp.remove();
+    (function () {
+      var splash = document.getElementById("app-splash");
+      // Bypass immédiat avant le premier rendu si une séance est en cours
+      try {
+        var raw = window.localStorage.getItem("HypertrophyDB_main_state");
+        if (raw) {
+          var st = JSON.parse(raw);
+          if (st && st.activeSession) {
+            document.body.classList.remove("splash-active");
+            if (splash) splash.remove();
+            return;
+          }
         }
+      } catch (_) {}
+
+      // Fermeture autonome du splash (indépendante du cache de ui.js)
+      var started = false;
+      function launchDismiss() {
+        if (started) return;
+        started = true;
+        setTimeout(function () {
+          if (splash) splash.classList.add("splash-leave");
+          setTimeout(function () {
+            document.body.classList.remove("splash-active");
+          }, 300);
+          setTimeout(function () {
+            if (splash && splash.parentNode) splash.remove();
+          }, 720);
+        }, 1000);
       }
-    } catch (_) {}
+
+      if (document.fonts && document.fonts.ready) {
+        Promise.race([
+          document.fonts.ready,
+          new Promise(function (resolve) { setTimeout(resolve, 350); })
+        ]).then(launchDismiss);
+      } else {
+        launchDismiss();
+      }
+    })();
   </script>
 
   <div id="app-shell">
@@ -44,8 +72,8 @@
     <input type="file" id="json-file-input" accept=".json,application/json" style="display:none" />
   </div>
 
-  <script src="./data.js"></script>
-  <script src="./engine.js"></script>
-  <script src="./ui.js"></script>
+  <script src="./data.js?v=0.6.1"></script>
+  <script src="./engine.js?v=0.6.1"></script>
+  <script src="./ui.js?v=0.6.1"></script>
 </body>
 </html>
