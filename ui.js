@@ -263,6 +263,77 @@ function requestStartWorkout(workoutCode) {
   else startRegularWorkout(workoutCode);
 }
 
+function playWorkoutLaunchSequence(onComplete) {
+  const existing = document.getElementById("launch-overlay");
+  if (existing) existing.remove();
+
+  const steps = [
+    { text: "DISCIPLINE",     dur: 560, gap: 450, cls: "fast" },
+    { text: "FORCE",          dur: 470, gap: 370, cls: "fast" },
+    { text: "FOCUS",          dur: 390, gap: 300, cls: "fast" },
+    { text: "HONNEUR",        dur: 330, gap: 250, cls: "fast" },
+    { text: "DROITURE",       dur: 280, gap: 210, cls: "fast" },
+    { text: "FOI",            dur: 240, gap: 190, cls: "fast" },
+    { text: "HYPERTROPHY.OS", dur: 1400, gap: 0,  cls: "final" }
+  ];
+
+  const overlay = document.createElement("div");
+  overlay.id = "launch-overlay";
+  overlay.setAttribute("aria-hidden", "true");
+  document.body.appendChild(overlay);
+  document.body.classList.add("launch-active");
+
+  const timers = [];
+  let finished = false;
+
+  function finish() {
+    if (finished) return;
+    finished = true;
+    timers.forEach(t => clearTimeout(t));
+    document.body.classList.remove("launch-active");
+    if (overlay.parentNode) overlay.remove();
+    if (typeof onComplete === "function") onComplete();
+  }
+
+  // Tap pour passer l'intro en cas d'urgence
+  overlay.addEventListener("click", finish, { once: true });
+
+  let cursor = 60;
+  steps.forEach((step, idx) => {
+    const isFinal = idx === steps.length - 1;
+    timers.push(setTimeout(() => {
+      if (finished) return;
+      const el = document.createElement("div");
+      el.className = `launch-word ${step.cls}`;
+      el.style.setProperty("--dur", `${step.dur}ms`);
+      el.textContent = step.text;
+      overlay.appendChild(el);
+
+      if (isFinal) {
+        // Fondu enchaîné vers la séance à mi-course du dernier mot
+        timers.push(setTimeout(() => {
+          if (finished) return;
+          if (typeof onComplete === "function") {
+            onComplete();
+            onComplete = null;
+          }
+          document.body.classList.remove("launch-active");
+        }, Math.round(step.dur * 0.52)));
+
+        timers.push(setTimeout(() => {
+          if (overlay.parentNode) overlay.remove();
+          finished = true;
+        }, step.dur + 80));
+      } else {
+        timers.push(setTimeout(() => {
+          if (el.parentNode) el.remove();
+        }, step.dur + 40));
+      }
+    }, cursor));
+    cursor += step.gap;
+  });
+}
+
 function startRegularWorkout(workoutCode) {
   Sound.ensure();
   const wk = WORKOUTS[workoutCode];
@@ -299,8 +370,12 @@ function startRegularWorkout(workoutCode) {
   };
   VIEW = { name: "workout", param: null };
   DB.scheduleSave(STATE);
-  render();
-  window.scrollTo(0, 0);
+
+  playWorkoutLaunchSequence(() => {
+    if (STATE.activeSession) STATE.activeSession.startedAt = Date.now();
+    render();
+    window.scrollTo(0, 0);
+  });
 }
 
 function startCalibrationSession(calCode) {
@@ -335,8 +410,12 @@ function startCalibrationSession(calCode) {
   };
   VIEW = { name: "workout", param: null };
   DB.scheduleSave(STATE);
-  render();
-  window.scrollTo(0, 0);
+
+  playWorkoutLaunchSequence(() => {
+    if (STATE.activeSession) STATE.activeSession.startedAt = Date.now();
+    render();
+    window.scrollTo(0, 0);
+  });
 }
 
 /* ========================================================================
@@ -492,14 +571,34 @@ function renderDashboard() {
   let stickyBtn = "";
   if (STATE.activeSession) {
     const elap = formatMMSS((Date.now() - STATE.activeSession.startedAt) / 1000);
-    stickyBtn = `<button class="btn btn-green" data-action="resume-workout">▶ Reprendre : ${escapeHtml(STATE.activeSession.title)} <span id="sticky-resume-timer" class="tabular">${elap}</span></button>`;
+    stickyBtn = `
+      <button class="cta-monolith cta-resume" data-action="resume-workout">
+        <div class="cta-text-col">
+          <span class="cta-kicker">▶ SÉANCE EN COURS</span>
+          <span class="cta-main">${escapeHtml(STATE.activeSession.workoutCode)} — ${escapeHtml(STATE.activeSession.title)}</span>
+        </div>
+        <span id="sticky-resume-timer" class="cta-timer-pill tabular">${elap}</span>
+      </button>`;
   } else if (STATE.calibration.active) {
     const nextCal = !STATE.calibration.doneUpper ? "CAL_U" : "CAL_L";
-    stickyBtn = `<button class="btn btn-primary" data-action="start-calibration" data-cal="${nextCal}">🎯 Démarrer : ${escapeHtml(CALIBRATION_SESSIONS[nextCal].title)}</button>`;
+    stickyBtn = `
+      <button class="cta-monolith cta-cal" data-action="start-calibration" data-cal="${nextCal}">
+        <span class="cta-kicker">🎯 PROTOCOLE DE CALIBRATION</span>
+        <span class="cta-main">${escapeHtml(CALIBRATION_SESSIONS[nextCal].title)}</span>
+      </button>`;
   } else if (todayCode) {
-    stickyBtn = `<button class="btn btn-primary" data-action="start-workout" data-code="${todayCode}">Démarrer : ${todayCode} — ${escapeHtml(WORKOUTS[todayCode].title)}</button>`;
+    const wkToday = WORKOUTS[todayCode];
+    const subCompact = wkToday.subtitle.replace(" · ", " — ");
+    stickyBtn = `
+      <button class="cta-monolith cta-start" data-action="start-workout" data-code="${todayCode}">
+        <span class="cta-kicker">▶ DÉMARRER · ${todayCode}</span>
+        <span class="cta-main">${escapeHtml(wkToday.title)} — ${escapeHtml(subCompact)}</span>
+      </button>`;
   } else {
-    stickyBtn = `<button class="btn btn-secondary" data-action="go-calendar">Pas d'entraînement prévu aujourd'hui</button>`;
+    stickyBtn = `
+      <button class="cta-monolith cta-rest" data-action="go-calendar">
+        <span class="cta-main">Repos aujourd'hui · Voir le calendrier</span>
+      </button>`;
   }
 
   return `
@@ -1473,7 +1572,7 @@ document.addEventListener("click", (e) => {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `hypertrophy_os_v0_6_0_backup_${todayStr}.json`;
+      a.download = `hypertrophy_os_v0_7_0_backup_${todayStr}.json`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -1518,7 +1617,7 @@ document.addEventListener("click", (e) => {
       VIEW = { name: "dashboard", param: null };
       DB.writeNow(STATE).then(() => {
         render();
-        showToast("Jeu de démonstration Semaine 2 (v0.6.0) restauré.");
+        showToast("Jeu de démonstration Semaine 2 (v0.7.0) restauré.");
       });
       break;
 
