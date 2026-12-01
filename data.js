@@ -3,9 +3,9 @@
 // HYPERTROPHY.OS — Module 1/3 : Données, Constantes & Grilles Matérielles
 
 /* ========================================================================
-   1. PWA MANIFEST & CORE CONSTANTS (v0.6.0)
+   1. PWA MANIFEST & CORE CONSTANTS (v0.7.0)
    ======================================================================== */
-const APP_VERSION = "0.6.0";
+const APP_VERSION = "0.7.0";
 const DB_NAME = "HypertrophyDB";
 const DB_VERSION = 1;
 const STORE_NAME = "AppStateStore";
