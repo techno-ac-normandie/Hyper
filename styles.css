@@ -84,45 +84,18 @@ button, input, select {
   background: transparent;
   position: relative;
   z-index: 1;
-  padding-bottom: calc(152px + var(--safe-bottom));
-  transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-/* Splash Screen (Golden Ratio 61.8% + Rise & Fade) */
-body.splash-active {
-  overflow: hidden;
-}
-
-body.splash-active #app-shell {
-  opacity: 0;
-  pointer-events: none;
-}
-
-#app-splash {
-  position: fixed;
-  inset: 0;
-  z-index: 200;
-  pointer-events: none;
-}
-
-#app-shell {
-  width: 100%;
-  max-width: 430px;
-  min-height: 100vh;
-  margin: 0 auto;
-  background: transparent;
-  position: relative;
-  z-index: 1;
-  padding-bottom: calc(152px + var(--safe-bottom));
+  padding-bottom: calc(108px + var(--safe-bottom));
   transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Splash Screen (Zone basse 75% + Élévation lente et apaisée) */
-body.splash-active {
+body.splash-active,
+body.launch-active {
   overflow: hidden;
 }
 
-body.splash-active #app-shell {
+body.splash-active #app-shell,
+body.launch-active #app-shell {
   opacity: 0;
   pointer-events: none;
 }
@@ -162,6 +135,61 @@ body.splash-active #app-shell {
 #app-splash.splash-leave .splash-title {
   opacity: 0;
   transform: translate(-50%, calc(-50% - 68px));
+}
+
+/* Kinetic Workout Launch Sequence */
+#launch-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 210;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.launch-word {
+  position: absolute;
+  left: 50%;
+  top: 75%;
+  transform: translate(-50%, calc(-50% + 12px));
+  font-family: 'Cinzel', Georgia, "Times New Roman", serif;
+  font-size: clamp(24px, 7.2vw, 34px);
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #FFFFFF;
+  white-space: nowrap;
+  padding: 18px 28px;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.56) 0%, rgba(0, 0, 0, 0) 72%);
+  text-shadow:
+    0 2px 18px rgba(0, 0, 0, 0.96),
+    0 0 34px rgba(0, 0, 0, 0.85),
+    0 0 14px rgba(255, 255, 255, 0.24);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.launch-word.fast {
+  animation: launchRiseFast var(--dur, 420ms) cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.launch-word.final {
+  font-size: clamp(23px, 6.8vw, 31px);
+  letter-spacing: 0.20em;
+  animation: launchRiseFinal var(--dur, 1350ms) cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes launchRiseFast {
+  0%   { opacity: 0; transform: translate(-50%, calc(-50% + 14px)); }
+  22%  { opacity: 1; transform: translate(-50%, -50%); }
+  62%  { opacity: 1; transform: translate(-50%, calc(-50% - 8px)); }
+  100% { opacity: 0; transform: translate(-50%, calc(-50% - 44px)); }
+}
+
+@keyframes launchRiseFinal {
+  0%   { opacity: 0; transform: translate(-50%, calc(-50% + 10px)); }
+  20%  { opacity: 1; transform: translate(-50%, -50%); }
+  58%  { opacity: 1; transform: translate(-50%, calc(-50% - 6px)); }
+  100% { opacity: 0; transform: translate(-50%, calc(-50% - 68px)); }
 }
 
 /* Translucent Atmospheric Header */
@@ -490,54 +518,169 @@ body.splash-active #app-shell {
 .btn-row { display: flex; gap: 8px; }
 .btn-flex { flex: 1; width: auto; }
 
-/* Floating Liquid Glass Bottom Dock (Apple Weather Style) */
+/* Floating Monolithe Marbre CTA (Proposition A — v0.7.0) */
 .sticky-bottom {
   position: fixed;
-  bottom: calc(12px + var(--safe-bottom));
+  bottom: calc(16px + var(--safe-bottom));
   left: 50%;
   transform: translateX(-50%);
-  width: calc(100% - 24px);
-  max-width: 406px;
+  width: calc(100% - 28px);
+  max-width: 402px;
   z-index: 35;
-  background: rgba(20, 22, 26, 0.62);
-  backdrop-filter: blur(16px) saturate(160%);
-  -webkit-backdrop-filter: blur(16px) saturate(160%);
-  border: 0.5px solid rgba(255, 255, 255, 0.20);
-  box-shadow:
-    0 12px 36px rgba(0, 0, 0, 0.58),
-    inset 0 1px 0 rgba(255, 255, 255, 0.14);
-  border-radius: 26px;
-  padding: 10px;
+  background: transparent;
+  border: none;
+  padding: 0;
+  pointer-events: none;
+}
+
+.cta-monolith {
+  pointer-events: auto;
+  width: 100%;
+  min-height: 60px;
+  border-radius: 999px;
+  padding: 10px 20px;
+  border: none;
+  cursor: pointer;
   display: flex;
   flex-direction: column;
-  gap: 7px;
-}
-
-.sticky-bottom .btn {
-  border-radius: 999px;
-  padding: 12px 16px;
-}
-
-.link-btn {
-  background: rgba(255, 255, 255, 0.08);
-  border: 0.5px solid rgba(255, 255, 255, 0.12);
-  border-radius: 999px;
-  color: rgba(255, 255, 255, 0.88);
-  font-size: 12px;
-  font-weight: 500;
-  padding: 8px 12px;
-  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
   text-align: center;
-  transition: background 0.15s ease;
+  transition:
+    transform 0.14s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 0.14s ease,
+    box-shadow 0.14s ease;
 }
-.link-btn:active {
-  background: rgba(255, 255, 255, 0.16);
+
+.cta-monolith:active {
+  transform: scale(0.972);
+  filter: brightness(0.92);
+}
+
+/* État nominal : Monolithe Blanc Mat */
+.cta-monolith.cta-start {
+  background: #FFFFFF;
+  color: #0B0B0D;
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.68),
+    0 2px 8px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+}
+
+.cta-monolith.cta-start .cta-kicker {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(11, 11, 13, 0.56);
+}
+
+.cta-monolith.cta-start .cta-main {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: #0B0B0D;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+/* État Calibration : Blanc Mat + Accent Violet */
+.cta-monolith.cta-cal {
+  background: #FFFFFF;
+  color: #0B0B0D;
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.68),
+    0 0 0 1.5px rgba(191, 90, 242, 0.55);
+}
+
+.cta-monolith.cta-cal .cta-kicker {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #8944AB;
+}
+
+.cta-monolith.cta-cal .cta-main {
+  font-size: 15px;
+  font-weight: 700;
+  color: #0B0B0D;
+}
+
+/* État Séance Active : Reprendre (Vert + Chrono isolé à droite) */
+.cta-monolith.cta-resume {
+  flex-direction: row;
+  justify-content: space-between;
+  text-align: left;
+  padding: 10px 14px 10px 20px;
+  background: #30D158;
+  color: #051409;
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.68),
+    0 0 22px rgba(48, 209, 88, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.cta-monolith.cta-resume .cta-text-col {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.cta-monolith.cta-resume .cta-kicker {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(5, 20, 9, 0.64);
+}
+
+.cta-monolith.cta-resume .cta-main {
+  font-size: 15px;
+  font-weight: 700;
+  color: #051409;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cta-timer-pill {
+  background: rgba(5, 20, 9, 0.16);
+  border: 0.5px solid rgba(5, 20, 9, 0.22);
+  color: #051409;
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 14px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+/* État Jour de Repos : Verre sombre discret */
+.cta-monolith.cta-rest {
+  min-height: 48px;
+  padding: 10px 18px;
+  background: rgba(20, 22, 26, 0.76);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  border: 0.5px solid rgba(255, 255, 255, 0.16);
+  color: rgba(255, 255, 255, 0.72);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48);
+}
+
+.cta-monolith.cta-rest .cta-main {
+  font-size: 13px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.75);
 }
 
 /* Floating Rest Timer Pill */
 .floating-timer {
   position: fixed;
-  bottom: calc(126px + var(--safe-bottom));
+  bottom: calc(92px + var(--safe-bottom));
   left: 50%;
   transform: translateX(-50%);
   width: calc(100% - 24px);
