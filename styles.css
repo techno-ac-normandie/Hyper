@@ -108,7 +108,7 @@ body.splash-active #app-shell {
 .splash-title {
   position: absolute;
   left: 50%;
-  top: 61.8%;
+  top: 73.5%;
   transform: translate(-50%, -50%);
   font-family: 'Cinzel', Georgia, "Times New Roman", serif;
   font-size: clamp(23px, 6.8vw, 31px);
