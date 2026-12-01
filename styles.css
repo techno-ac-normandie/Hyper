@@ -105,10 +105,39 @@ body.splash-active #app-shell {
   pointer-events: none;
 }
 
+#app-shell {
+  width: 100%;
+  max-width: 430px;
+  min-height: 100vh;
+  margin: 0 auto;
+  background: transparent;
+  position: relative;
+  z-index: 1;
+  padding-bottom: calc(152px + var(--safe-bottom));
+  transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Splash Screen (Zone basse 75% + Élévation lente et apaisée) */
+body.splash-active {
+  overflow: hidden;
+}
+
+body.splash-active #app-shell {
+  opacity: 0;
+  pointer-events: none;
+}
+
+#app-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  pointer-events: none;
+}
+
 .splash-title {
   position: absolute;
   left: 50%;
-  top: 73.5%;
+  top: 75%;
   transform: translate(-50%, -50%);
   font-family: 'Cinzel', Georgia, "Times New Roman", serif;
   font-size: clamp(23px, 6.8vw, 31px);
@@ -126,13 +155,13 @@ body.splash-active #app-shell {
   opacity: 1;
   will-change: transform, opacity;
   transition:
-    transform 0.65s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.60s ease;
+    transform 1.15s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 1.05s cubic-bezier(0.25, 0.1, 0.25, 1);
 }
 
 #app-splash.splash-leave .splash-title {
   opacity: 0;
-  transform: translate(-50%, calc(-50% - 42px));
+  transform: translate(-50%, calc(-50% - 68px));
 }
 
 /* Translucent Atmospheric Header */
